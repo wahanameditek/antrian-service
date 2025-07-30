@@ -1,0 +1,383 @@
+import { BadRequestException } from "../exceptions/bad-request.exception.js";
+import { ConflictException } from "../exceptions/conflict.exception.js";
+import { NotFoundException } from "../exceptions/not-found.exception.js";
+import { AdmissionRJRepository } from "../repositories/admission-rj.repository.js";
+import { DokterRepository } from "../repositories/dokter.repository.js";
+import { JadwalDokterRepository } from "../repositories/jadwal-dokter.repository.js";
+import { PoliklinikRepository } from "../repositories/poliklinik.repository.js";
+import { JadwalDokterSchema } from "../validations/jadwal-dokter.validation.js";
+import ZodValidator from "../validations/zod.validation.js";
+import { FormatterService } from "./formatter.service.js";
+import { TransactionService } from "./transaction.service.js";
+import { AppointmentClient } from "../clients/appointment.client.js";
+
+export class JadwalDokterService {
+  /**
+   * What does this method do?
+   * 1. Validate the filter query
+   * 2. If the page and page_size is not defined, then set it to 1 and 10 respectively
+   * 3. Call the findAll method from JadwalDokterRepository
+   * 4. If the data length is 0, then throw NotFoundException
+   * 5. Return the pagination and data
+   */
+  static async findAll({ faskesUuid, filterBy: filterQuery }) {
+    const queries = ZodValidator.validate(
+      JadwalDokterSchema.FILTER_QUERY,
+      filterQuery
+    );
+
+    let { page, page_size: pageSize, ...filters } = queries;
+    if (page === undefined) page = 1;
+    if (pageSize === undefined) pageSize = 10;
+
+    const { pagination, data } = await JadwalDokterRepository.findAll({
+      faskesUuid,
+      filters,
+      page,
+      pageSize,
+    });
+
+    if (data.length === 0) {
+      throw new NotFoundException("Data tidak ditemukan");
+    }
+
+    return { pagination, data };
+  }
+
+  /**
+   *
+   * What does this method do?
+   * 1. Validate the params
+   * 2. Call the findAllByDoctorAndLocation method from JadwalDokterRepository
+   * 3. If the data is not exist, then throw NotFoundException
+   * 4. Return the data
+   */
+  static async findAllByDoctorAndLocation({ faskesUuid, params }) {
+    const { doctor_uuid: dokterUuid, location_uuid: poliUuid } =
+      ZodValidator.validate(
+        JadwalDokterSchema.DOCTOR_LOCATION_UUID_PARAM,
+        params
+      );
+
+    const data = await JadwalDokterRepository.findAllByDoctorAndLocation({
+      faskesUuid,
+      dokterUuid,
+      poliUuid,
+    });
+
+    if (!data) {
+      throw new NotFoundException("Data tidak ditemukan");
+    }
+
+    return data;
+  }
+
+  /**
+   * What does this method do?
+   * 1. Validate the jadwalDokter
+   * 2. Get the dokter by UUID
+   * 3. If the dokter is not exist, then throw BadRequestException
+   * 4. Get the poliklinik by UUID
+   * 5. If the poliklinik is not exist, then throw BadRequestException
+   * 6. Get the jadwal dokter by dokterUuid and poliUuid
+   * 7. If the jadwal dokter is exist, then throw ConflictException
+   * 8. Create the jadwal dokter
+   * 9. Return the formatted data
+   */
+  static async create({ faskesUuid, jadwalDokter }) {
+    return TransactionService.run(async (tx) => {
+      const validated = ZodValidator.validate(
+        JadwalDokterSchema.CREATE,
+        jadwalDokter
+      );
+
+      //verifikasi dokter
+      const [dokter, poli] = await Promise.all([
+        DokterRepository.findOneByUUID({
+          faskesUuid,
+          dokterUuid: validated.dokter_uuid,
+          transaction: tx,
+        }),
+        PoliklinikRepository.findOneByUUID({
+          faskesUuid,
+          poliklinikUuid: validated.poliklinik_uuid,
+          transaction: tx,
+        }),
+      ]);
+
+      if (!dokter) {
+        throw new BadRequestException(
+          "Dokter dengan uuid tersebut tidak ditemukan."
+        );
+      }
+      validated.code_antrian_dokter = dokter.code_antrian_dokter;
+
+      if (!poli) {
+        throw new BadRequestException(
+          "Poli dengan uuid tersebut tidak ditemukan."
+        );
+      }
+      validated.code_antrian_poli = poli.code_antrian_poli;
+
+      //verifikasi apakah jadwal dokter sudah ada
+      const jadwal_dokter =
+        await JadwalDokterRepository.findAllByDoctorAndLocation({
+          faskesUuid,
+          dokterUuid: validated.dokter_uuid,
+          poliUuid: validated.poliklinik_uuid,
+        });
+
+      if (jadwal_dokter) {
+        throw new ConflictException(
+          "Jadwal dokter untuk poliklinik tersebut sudah ada. Tolong Edit atau Hapus jadwal yang sudah ada."
+        );
+      }
+
+      //create jadwal dokter
+      const data = await JadwalDokterRepository.create({
+        faskesUuid,
+        jadwalDokter: validated,
+        transaction: tx,
+      });
+
+      const formattedData = {
+        dokter: {
+          uuid: data[0].practitionerUuid,
+          code_antrian: data[0].codeAntrianDokter,
+        },
+        poliklinik: {
+          uuid: data[0].lokasiUuid,
+          code_antrian: data[0].codeAntrianPoli,
+        },
+        jadwal: data.map((datum) => {
+          return {
+            day: datum.day,
+            start_time: datum.start_time,
+            end_time: datum.end_time,
+            durasi_pelayanan: datum.durasiPelayanan,
+            kuota_jkn: datum.kuotaJkn,
+            kuota_non_jkn: datum.kuotaNonJkn,
+            aktif: datum.status,
+            kuota: datum.kuota,
+          };
+        }),
+      };
+
+      return formattedData;
+    });
+  }
+
+  /**
+   * What does this method do?
+   * 1. Validate the UUIDs
+   * 2. Validate the body
+   * 3. Get the dokter by UUID taken from the params
+   * 4. If the dokter is not exist, then throw BadRequestException
+   * 5. Get the poliklinik by UUID taken from the params
+   * 6. If the poliklinik is not exist, then throw BadRequestException
+   * 7. Get the jadwal dokter by dokterUuid and poliUuid
+   * 8. If the jadwal dokter is not exist, then throw NotFoundException
+   * 9. Check if there is booking, if yes, then throw ConflictException
+   * 10. Bulk delete the jadwal dokter
+   * 11. Bulk update the jadwal dokter
+   * 12. Bulk create the jadwal dokter
+   *
+   * where the params expect this schema:
+   * {
+   *  doctor_uuid: string,
+   *  location_uuid: string
+   * }
+   *
+   *
+   */
+  static async updateByDoctorAndLocation({ faskesUuid, params, body }) {
+    return await TransactionService.run(async (tx) => {
+      // Validate the UUIDs
+      const { doctor_uuid: dokterUuid, location_uuid: poliUuid } =
+        ZodValidator.validate(
+          JadwalDokterSchema.DOCTOR_LOCATION_UUID_PARAM,
+          params
+        );
+
+      // Validate the body
+      const validated = ZodValidator.validate(JadwalDokterSchema.UPDATE, body);
+      validated.dokterUuid = dokterUuid;
+      validated.poliUuid = poliUuid;
+
+      const [dokter, poli, jadwalDokter] = await Promise.all([
+        DokterRepository.findOneByUUID({
+          faskesUuid,
+          dokterUuid,
+          transaction: tx,
+        }),
+        PoliklinikRepository.findOneByUUID({
+          faskesUuid,
+          poliklinikUuid: poliUuid,
+          transaction: tx,
+        }),
+        JadwalDokterRepository.findAllByDoctorAndLocation({
+          faskesUuid,
+          dokterUuid,
+          poliUuid,
+          transaction: tx,
+        }),
+      ]);
+
+      // If it is not exis, then throw the request is bad.
+      if (!dokter) {
+        throw new BadRequestException(
+          "Dokter dengan uuid tersebut tidak ditemukan."
+        );
+      }
+      validated.code_antrian_dokter = dokter.code_antrian_dokter;
+
+      // If it is not exist, then throw the request is bad.
+      if (!poli) {
+        throw new BadRequestException(
+          "Poli dengan uuid tersebut tidak ditemukan."
+        );
+      }
+      validated.code_antrian_poli = poli.code_antrian_poli;
+
+      if (!jadwalDokter) {
+        throw new NotFoundException(
+          "Jadwal dokter untuk poliklinik tersebut tidak ditemukan, silakan create terlebih dahulu."
+        );
+      }
+
+      /**
+       *Do there exist booking? If yes, then we cannot update schedule that has delete
+       */
+
+      if (validated.deleted && validated.deleted.length > 0) {
+        const [existingAppointments, existingAdmissions] = await Promise.all([
+          AppointmentClient.countByJadwalDokterUuids({
+            faskesUuid,
+            jadwalDokterUuids: validated.deleted,
+          }),
+          AdmissionRJRepository.countByJadwalDokterUuidsForToday({
+            faskesUuid,
+            jadwalDokterUuids: validated.deleted,
+            transaction: tx,
+          }),
+        ]);
+
+        if (existingAppointments > 0 || existingAdmissions > 0) {
+          throw new ConflictException(
+            "Gagal mengupdate karena ada jadwal yang akan dihapus tetapi sudah memiliki booking pasien."
+          );
+        }
+      }
+
+      const camelCasedBody = FormatterService.toCamelCase(validated);
+      validated.dokterUuid = dokterUuid;
+      validated.poliUuid = poliUuid;
+
+      // Bulk delete
+      if (validated.deleted.length > 0) {
+        await JadwalDokterRepository.bulkDelete({
+          faskesUuid,
+          UUIDsToBeDeleted: camelCasedBody.deleted,
+          transaction: tx,
+        });
+      }
+
+      // Bulk update
+      if (validated.updated.length > 0) {
+        const expectedPayload = FormatterService.extendObjects(
+          {
+            dokterUuid: camelCasedBody.dokterUuid,
+            poliklinikUuid: camelCasedBody.poliUuid,
+          },
+          camelCasedBody.updated
+        );
+        await JadwalDokterRepository.bulkUpdate({
+          faskesUuid,
+          jadwalDokterToBeUpdated: expectedPayload,
+          transaction: tx,
+        });
+      }
+
+      // Bulk create
+      if (validated.added.length > 0) {
+        const expectedPayload = FormatterService.extendObjects(
+          {
+            dokterUuid: camelCasedBody.dokterUuid,
+            poliklinikUuid: camelCasedBody.poliUuid,
+            codeAntrianDokter: camelCasedBody.codeAntrianDokter,
+            codeAntrianPoli: camelCasedBody.codeAntrianPoli,
+          },
+          camelCasedBody.added
+        );
+        await JadwalDokterRepository.bulkCreate({
+          faskesUuid,
+          jadwalDokterToBeCreated: expectedPayload,
+          transaction: tx,
+        });
+      }
+    });
+  }
+
+  /**
+   * What does this method do?
+   * 1. Validate the UUIDs
+   * 2. Get the jadwal dokter by dokterUuid and poliUuid
+   * 3. If the jadwal dokter is not exist, then throw NotFoundException
+   * 4. Check if there is booking, if yes, then throw ConflictException (
+   * 5. Delete all the jadwal dokter by dokterUuid and poliUuid
+   */
+  static async deleteAllByDoctorAndLocation({ faskesUuid, params }) {
+    await TransactionService.run(async (tx) => {
+      /**
+       *Do there exist booking? If yes, then we cannot delete the schedule
+       */
+
+      const { doctor_uuid: dokterUuid, location_uuid: poliUuid } =
+        ZodValidator.validate(
+          JadwalDokterSchema.DOCTOR_LOCATION_UUID_PARAM,
+          params
+        );
+
+      const jadwalDokter =
+        await JadwalDokterRepository.findAllByDoctorAndLocation({
+          faskesUuid,
+          dokterUuid,
+          poliUuid,
+          transaction: tx,
+        });
+
+      if (!jadwalDokter) {
+        throw new NotFoundException("Data tidak ditemukan");
+      }
+
+      const jadwalDokterUuids = jadwalDokter.jadwal_dokter.map(
+        (j) => j.jadwal_dokter_uuid
+      );
+
+      const [existingAppointments, existingAdmissions] = await Promise.all([
+        AppointmentClient.countByJadwalDokterUuids({
+          faskesUuid,
+          jadwalDokterUuids,
+        }),
+        AdmissionRJRepository.countByJadwalDokterUuidsForToday({
+          faskesUuid,
+          jadwalDokterUuids,
+          transaction: tx,
+        }),
+      ]);
+
+      if (existingAppointments > 0 || existingAdmissions > 0) {
+        throw new ConflictException(
+          "Gagal menghapus karena sudah ada pasien yang terdaftar di jadwal ini."
+        );
+      }
+
+      await JadwalDokterRepository.deleteAllByDoctorAndLocation({
+        faskesUuid,
+        dokterUuid,
+        poliUuid,
+        transaction: tx,
+      });
+    });
+  }
+}
