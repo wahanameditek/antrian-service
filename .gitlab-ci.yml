@@ -14,6 +14,7 @@ build-dev:
   script:
     - docker compose --env-file /home/env/.env.antrian up --build -d
 
+
 build-staging:
   stage: build-deploy
   tags:
