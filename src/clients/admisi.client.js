@@ -187,10 +187,13 @@ export class AdmisiClient {
   }
 
   //fungsi untuk memanggil jdaftar rawat jalan hari ini untuk menghitung nomor antrian admisi khusus mobile
-  static async getTodayRegistrationCountMobile(faskesUuid, admisiApiKey) {
+  static async getTodayRegistrationCountMobile(
+    faskesUuid,
+    params,
+    admisiApiKey
+  ) {
     try {
-      const endpoint = `${ADMISI_API_URL}/rawat-jalan/mobile/today`;
-
+      const endpoint = `${ADMISI_API_URL}/rawat-jalan/mobile/today?jadwal_periksa=${params}`;
       const response = await axios.get(endpoint, {
         headers: {
           "x-api-key": admisiApiKey,

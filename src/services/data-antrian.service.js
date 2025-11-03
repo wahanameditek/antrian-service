@@ -17,6 +17,7 @@ export class DataAntrianService {
     requestData,
     isPasienBaru,
     platform,
+    params,
     token,
     transaction,
   }) {
@@ -43,12 +44,15 @@ export class DataAntrianService {
     )
       .startOf("day")
       .unix();
-
     let totalRegistrasiHariIni = 0;
     if (isPasienBaru) {
       if (platform === "MOBILE") {
         totalRegistrasiHariIni =
-          await AdmisiClient.getTodayRegistrationCountMobile(faskesUuid, token);
+          await AdmisiClient.getTodayRegistrationCountMobile(
+            faskesUuid,
+            finalTanggalPelayananEpoch,
+            token
+          );
       } else {
         totalRegistrasiHariIni = await AdmisiClient.getTodayRegistrationCount(
           token

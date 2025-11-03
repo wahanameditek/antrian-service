@@ -36,19 +36,15 @@ export class JadwalDokterRepository {
           "code_antrian_poli",
         ],
 
-        // Get the location name - dont group by this
         [
           Sequelize.fn("MAX", Sequelize.col("jadwal_dokter.lokasi.name")),
           "lokasi_name",
         ],
 
-        // Get the location uuid - group by this
         [Sequelize.col("jadwal_dokter.lokasi.uuid"), "lokasi_uuid"],
 
-        // Get the name - dont group by this
         [Sequelize.fn("MAX", Sequelize.col("pegawai.name")), "pegawai_name"],
 
-        // Get the location name - dont group by this
         [
           Sequelize.fn("BOOL_OR", Sequelize.col("jadwal_dokter.status")),
           "status",

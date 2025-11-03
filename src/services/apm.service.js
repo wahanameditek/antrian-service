@@ -172,7 +172,7 @@ export class APMService {
 
   // FOR MOBILE
 
-  static async registerPatientMobile({ faskesUuid, body, platform }) {
+  static async registerPatientMobile({ faskesUuid, body, params, platform }) {
     const admisiApiKey = process.env.ADMISI_SECRET_KEY;
     if (!admisiApiKey) {
       throw new Error("API Key untuk layanan Admisi tidak ditemukan.");
@@ -217,6 +217,7 @@ export class APMService {
         requestData: body,
         isPasienBaru,
         platform,
+        params,
         token: admisiApiKey,
         tanggalPelayanan: tanggalPelayananString,
         transaction: transaction,
