@@ -2,7 +2,6 @@ import "./configurations/env.js";
 import express from "express";
 import { APPLICATION_HOST, APPLICATION_PORT } from "./configurations/env.js";
 import morgan from "morgan";
-import database from "./configurations/db.js";
 import { router } from "./routes/routes.js";
 import { errorHandler } from "./middlewares/error-handler.middleware.js";
 import cors from "cors";
@@ -10,9 +9,10 @@ import authorizationSdk from "@adameds/authorization-sdk";
 import { apiKeyMiddleware } from "./middlewares/x-api-key-handler.middleware.js";
 import { defineAssociations } from "./models/associations.js";
 import { normalizeUrl } from "./helpers/url-normalizer.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 
 (async () => {
-  await database.authenticate();
+  await sequelizeInstance.authenticate();
   defineAssociations();
 })();
 

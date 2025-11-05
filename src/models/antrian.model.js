@@ -1,8 +1,7 @@
 import { DataTypes, Model, Op } from "sequelize";
 import moment from "moment";
-import database from "../configurations/db.js";
-import { hookModel } from "./hook-model.js";
 import { uuidv7 } from "uuidv7";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 
 export default class AntrianModel extends Model {}
 
@@ -74,28 +73,11 @@ AntrianModel.init(
     },
   },
   {
-    sequelize: database.getSequelize(),
+    sequelize: sequelizeInstance,
     modelName: "Antrian",
     tableName: "antrian",
     underscored: true,
     timestamps: false,
-    // hooks: {
-    //   ...hookModel,
-    //   async beforeCreate(instance) {
-    //     if (instance.pelayanan === "farmasi" && instance.jenisResep) {
-    //       const count = await AntrianModel.count({
-    //         where: {
-    //           pelayanan: "farmasi",
-    //           createdAt: {
-    //             [Op.gte]: moment().startOf("day").unix(),
-    //             [Op.lt]: moment().endOf("day").unix(),
-    //           },
-    //         },
-    //       });
-
-    //       instance.kodeFarmasi = `${instance.jenisResep}-${count + 1}`;
-    //     }
-    //   },
-    // },
+   
   }
 );

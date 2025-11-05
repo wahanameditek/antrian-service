@@ -1,10 +1,8 @@
 import { DataTypes, Model } from "sequelize";
-import database from "../configurations/db.js";
 import { hookModel } from "./hook-model.js";
-import { LokasiModel } from "@adameds/model-sdk/datamaster";
-import LayarAntrianModel from "./layar-antrian.model.js";
 import { uuidv7 } from "uuidv7";
 import moment from "moment";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 
 export default class LayarAntrianPoliModel extends Model {}
 
@@ -53,7 +51,7 @@ LayarAntrianPoliModel.init(
     },
   },
   {
-    sequelize: database.getSequelize(),
+    sequelize: sequelizeInstance,
     modelName: "LayarAntrianPoli",
     tableName: "layar_antrian_poli",
     underscored: true,

@@ -1,8 +1,8 @@
 import { DataTypes, Model } from "sequelize";
-import database from "../configurations/db.js";
 import { hookModel } from "./hook-model.js";
 import { uuidv7 } from "uuidv7";
 import moment from "moment";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 
 export default class PencatatTaskIdModel extends Model {}
 
@@ -52,7 +52,7 @@ PencatatTaskIdModel.init(
     },
   },
   {
-    sequelize: database.getSequelize(),
+    sequelize: sequelizeInstance,
     modelName: "PencatatTaskId",
     tableName: "pencatat_task_id",
     underscored: true,
