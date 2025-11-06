@@ -17,7 +17,6 @@ export class DataAntrianService {
     requestData,
     isPasienBaru,
     platform,
-    params,
     token,
     transaction,
   }) {

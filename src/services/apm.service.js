@@ -226,6 +226,7 @@ export class APMService {
       const basePayload = {
         platform: platform,
         jadwal_dokter_uuid: body.jadwal_dokter_uuid,
+        payment_method: 1,
         jadwal_periksa: moment(tanggalPelayananString, "YYYY-MM-DD")
           .startOf("day")
           .unix(),
