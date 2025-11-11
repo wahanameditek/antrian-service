@@ -62,6 +62,7 @@ export class APMService {
       const basePayload = {
         platform: platform,
         jadwal_dokter_uuid: body.jadwal_dokter_uuid,
+        payment_method: body.payment_method,
         jadwal_periksa: tanggalKunjugan,
         ...generatedCodes,
       };
@@ -226,7 +227,6 @@ export class APMService {
       const basePayload = {
         platform: platform,
         jadwal_dokter_uuid: body.jadwal_dokter_uuid,
-        payment_method: 1,
         jadwal_periksa: moment(tanggalPelayananString, "YYYY-MM-DD")
           .startOf("day")
           .unix(),
@@ -240,7 +240,6 @@ export class APMService {
           ...basePayload,
           patient_data: body.patient_data,
         };
-        console.log("final payload pasien baru", finalPayload);
       } else {
         // Pasien lama
         finalPayload = {
@@ -250,7 +249,6 @@ export class APMService {
             patient_uuid: checkResult.uuid,
           },
         };
-        console.log("final payload pasien lama", finalPayload);
       }
 
       const pendaftaran = await AdmisiClient.createRawatJalanMobile(
@@ -304,7 +302,6 @@ export class APMService {
           .startOf("day")
           .unix(),
       };
-      console.log("final payload update mobile", finalPayload);
 
       const pendaftaranTerupdate = await AdmisiClient.updateRawatJalanMobile(
         appointmentUuid,
@@ -312,7 +309,6 @@ export class APMService {
         faskesUuid,
         admisiApiKey
       );
-      console.log("pendaftaran terupdate", pendaftaranTerupdate);
 
       return pendaftaranTerupdate;
     });
