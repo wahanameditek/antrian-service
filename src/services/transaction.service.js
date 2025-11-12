@@ -1,8 +1,8 @@
-import { sequelize } from "../configurations/db.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 
 export class TransactionService {
   static async run(callback) {
-    const transaction = await sequelize.transaction();
+    const transaction = await sequelizeInstance.transaction();
     try {
       const result = await callback(transaction);
       await transaction.commit();

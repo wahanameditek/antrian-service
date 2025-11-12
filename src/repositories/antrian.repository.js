@@ -1,7 +1,7 @@
 import { Op, Sequelize } from "sequelize";
 import moment from "moment";
 import { RawatJalanModel } from "@adameds/model-sdk/pelayanan";
-import AntrianModel from "../models/antrian.model.js";
+import { AntrianModel } from "@adameds/model-sdk/antrian";
 
 export class AntrianRepository {
   static async countTodayByJadwal({ faskesUuid, jadwalDokterUuid }) {

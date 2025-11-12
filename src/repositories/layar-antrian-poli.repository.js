@@ -1,4 +1,4 @@
-import LayarAntrianPoliModel from "../models/layar-antrian-poli.model.js";
+import { LayarAntrianPoliModel } from "@adameds/model-sdk/antrian";
 import moment from "moment";
 
 export class LayarAntrianPoliRepository {

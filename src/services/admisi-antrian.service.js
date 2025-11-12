@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from "uuid";
 import moment from "moment";
 import AdmisiAntrianRepository from "../repositories/admisi-antrian.repository.js";
 import { FormatterService } from "./formatter.service.js";

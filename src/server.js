@@ -2,17 +2,18 @@ import "./configurations/env.js";
 import express from "express";
 import { APPLICATION_HOST, APPLICATION_PORT } from "./configurations/env.js";
 import morgan from "morgan";
-import database from "./configurations/db.js";
 import { router } from "./routes/routes.js";
 import { errorHandler } from "./middlewares/error-handler.middleware.js";
 import cors from "cors";
 import authorizationSdk from "@adameds/authorization-sdk";
 import { apiKeyMiddleware } from "./middlewares/x-api-key-handler.middleware.js";
-import { defineAssociations } from "./models/associations.js";
 import { normalizeUrl } from "./helpers/url-normalizer.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
+import { defineAssociations } from "@adameds/model-sdk/antrian";
+import MODELMERGE from "./models/modelmerge.js";
 
 (async () => {
-  await database.authenticate();
+  await sequelizeInstance.authenticate();
   defineAssociations();
 })();
 
@@ -74,6 +75,17 @@ console.error();
 
 app.use(BASE_URL, router);
 app.use(errorHandler);
+
+
+// try {
+//   for (const model of MODELMERGE) {
+//       await model.sync({ alter: false, force: true });
+//   }
+  
+// } catch (error) {
+//   console.error("Failed to synchronize the database:", error);
+// }
+
 
 app.listen(APPLICATION_PORT, APPLICATION_HOST, async () => {
   console.log(
