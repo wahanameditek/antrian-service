@@ -100,28 +100,28 @@ export class JadwalDokterRepository {
         [
           Sequelize.literal(
             `array_agg(
-          COALESCE(
-            (SELECT "jumlah_jkn_aktif"
-            FROM "report_antrian"
-            WHERE "report_antrian"."jadwal_dokter_uuid" = "jadwal_dokter"."uuid"
-            AND "report_antrian"."tanggal_pelayanan" = EXTRACT(EPOCH FROM date_trunc('day', NOW()))::bigint),
-            0
-          )
-        )`
+      COALESCE(
+        (SELECT "jumlah_jkn_aktif"
+         FROM "report_antrian"
+         WHERE "report_antrian"."jadwal_dokter_uuid" = "jadwal_dokter"."uuid"
+         AND "report_antrian"."tanggal_pelayanan" = EXTRACT(EPOCH FROM date_trunc('day', NOW(), 'Asia/Jakarta'))::bigint),
+        0
+      )
+    )`
           ),
           "jadwal_dokter_jkn_terdaftar",
         ],
         [
           Sequelize.literal(
             `array_agg(
-          COALESCE(
-            (SELECT "jumlah_non_jkn_aktif"
-            FROM "report_antrian"
-            WHERE "report_antrian"."jadwal_dokter_uuid" = "jadwal_dokter"."uuid"
-            AND "report_antrian"."tanggal_pelayanan" = EXTRACT(EPOCH FROM date_trunc('day', NOW()))::bigint),
-            0
-          )
-        )`
+      COALESCE(
+        (SELECT "jumlah_non_jkn_aktif"
+         FROM "report_antrian"
+         WHERE "report_antrian"."jadwal_dokter_uuid" = "jadwal_dokter"."uuid"
+         AND "report_antrian"."tanggal_pelayanan" = EXTRACT(EPOCH FROM date_trunc('day', NOW(), 'Asia/Jakarta'))::bigint),
+        0
+      )
+    )`
           ),
           "jadwal_dokter_non_jkn_terdaftar",
         ],
@@ -369,14 +369,14 @@ export class JadwalDokterRepository {
     const whereClause = {
       faskes_uuid: faskesUuid,
       is_doctor: true,
-      uuid: dokterUuid, 
-      "$jadwal_dokter.lokasi.uuid$": poliUuid, 
+      uuid: dokterUuid,
+      "$jadwal_dokter.lokasi.uuid$": poliUuid,
       deletedAt: null,
     };
 
     const queryOptions = {
       ...commonOptions,
-      where: whereClause, 
+      where: whereClause,
       group: ["PractitionerModel.uuid", "jadwal_dokter.lokasi.uuid"],
       order: [
         [Sequelize.fn("MIN", Sequelize.col("jadwal_dokter.created_at")), "ASC"],
@@ -387,6 +387,7 @@ export class JadwalDokterRepository {
     };
 
     const row = await PractitionerModel.findOne(queryOptions);
+    console.log("data jadwal dokter repository:", row);
 
     if (!row) {
       return null;
@@ -397,11 +398,17 @@ export class JadwalDokterRepository {
       const kuota_jkn = row.jadwal_dokter_kuotajkns[index];
       const terdaftar_jkn = row.jadwal_dokter_jkn_terdaftar[index];
       const sisa_jkn = kuota_jkn - terdaftar_jkn;
+      console.log("kuota jkn:", kuota_jkn);
+      console.log("terdaftar jkn:", terdaftar_jkn);
+      console.log("sisa jkn:", sisa_jkn);
 
       // DATA NON JKN
       const kuota_non_jkn = row.jadwal_dokter_kuotanonjkns[index];
       const terdaftar_non_jkn = row.jadwal_dokter_non_jkn_terdaftar[index];
       const sisa_non_jkn = kuota_non_jkn - terdaftar_non_jkn;
+      console.log("kuota non jkn:", kuota_non_jkn);
+      console.log("terdaftar non jkn:", terdaftar_non_jkn);
+      console.log("sisa non jkn:", sisa_non_jkn);
 
       return {
         jadwal_dokter_uuid: uuid,
