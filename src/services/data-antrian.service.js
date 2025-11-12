@@ -91,21 +91,39 @@ export class DataAntrianService {
         { transaction }
       );
 
-      if (report.jumlahAntrianAktif >= report.kuota) {
-        throw new ConflictException(
-          "Kuota antrian untuk jadwal ini sudah penuh."
-        );
+
+      const paymentMethod = requestData.payment_method;
+      let tipePasien;
+
+      if (paymentMethod === "ASURANSI") {
+        tipePasien = "JKN";
+      } else {
+        tipePasien = "NON-JKN";
       }
 
       const noUrutPoli = report.noAntrianTerakhir + 1;
+      const updatePayload = {
+        noAntrianTerakhir: noUrutPoli, 
+      };
 
-      await report.update(
-        {
-          noAntrianTerakhir: noUrutPoli,
-          jumlahAntrianAktif: report.jumlahAntrianAktif + 1,
-        },
-        { transaction }
-      );
+      if (tipePasien === "JKN") {
+        if (report.jumlahJknAktif >= report.kuotaJkn) {
+          throw new ConflictException(
+            "Kuota antrian JKN untuk jadwal ini sudah penuh."
+          );
+        }
+        updatePayload.jumlahJknAktif = report.jumlahJknAktif + 1;
+      } else {
+
+        if (report.jumlahNonJknAktif >= report.kuotaNonJkn) {
+          throw new ConflictException(
+            "Kuota antrian Non-JKN untuk jadwal ini sudah penuh."
+          );
+        }
+        updatePayload.jumlahNonJknAktif = report.jumlahNonJknAktif + 1;
+      }
+
+      await report.update(updatePayload, { transaction });
 
       noAntrianPoli = CodeGenerator.generateNoAntrianPoli(
         jadwalHariIni.codeAntrianPoli,

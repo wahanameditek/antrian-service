@@ -18,8 +18,11 @@ export class ReportAntrianRepository {
         practitionerName: jadwalDokter.practitioner.pegawai.name,
         locationName: jadwalDokter.lokasi.name,
         kuota: jadwalDokter.kuota,
+        kuotaJkn: jadwalDokter.kuotaJkn,
+        kuotaNonJkn: jadwalDokter.kuotaNonJkn,
         noAntrianTerakhir: 0,
-        jumlahAntrianAktif: 0,
+        jumlahJknAktif: 0, 
+        jumlahNonJknAktif: 0,
       },
       transaction,
     });

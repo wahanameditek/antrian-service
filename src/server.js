@@ -10,6 +10,7 @@ import { apiKeyMiddleware } from "./middlewares/x-api-key-handler.middleware.js"
 import { normalizeUrl } from "./helpers/url-normalizer.js";
 import sequelizeInstance from "@adameds/model-sdk/instance";
 import { defineAssociations } from "@adameds/model-sdk/antrian";
+import MODELMERGE from "./models/modelmerge.js";
 
 (async () => {
   await sequelizeInstance.authenticate();
@@ -70,10 +71,18 @@ app.use((req, res, next) => {
   }
 });
 
-console.error();
 
 app.use(BASE_URL, router);
 app.use(errorHandler);
+
+// try {
+//   for (const model of MODELMERGE) {
+//       await model.sync({ alter: false, force: true });
+//   }
+  
+// } catch (error) {
+//   console.error("Failed to synchronize the database:", error);
+// }
 
 app.listen(APPLICATION_PORT, APPLICATION_HOST, async () => {
   console.log(
