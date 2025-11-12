@@ -9,8 +9,6 @@ const { JsonWebTokenError, TokenExpiredError, NotBeforeError } = jwt;
  * @Objective - Formats the error response.
  */
 export const errorHandler = (err, req, res, next) => {
-  console.log("[ERROR] ---\n", err.stack, "\n---");
-  console.log(err.message)
 
   if (err instanceof ZodError) {
     const status = 400;

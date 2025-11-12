@@ -273,16 +273,10 @@ export class AdmisiClient {
         },
       });
 
-      console.log(
-        "Successfully cancelled booking in Admisi Service:",
-        response.data
-      );
+      
       return response.data;
     } catch (error) {
-      console.error(
-        "Error cancelling booking in Admisi Service:",
-        error.response?.data || error.message
-      );
+      
       throw error;
     }
   }

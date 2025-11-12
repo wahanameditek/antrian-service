@@ -1,14 +1,14 @@
 import { RawatJalanModel } from "@adameds/model-sdk/pelayanan";
-import AntrianModel from "../models/antrian.model.js";
 import { FormatterService } from "../services/formatter.service.js";
 import { PatientModel } from "@adameds/model-sdk/admisi";
-import { JadwalDokterModel } from "@adameds/model-sdk/antrian";
+import { AntrianModel, JadwalDokterModel } from "@adameds/model-sdk/antrian";
 import { Op } from "sequelize";
 import {
   LokasiModel,
   PegawaiModel,
   PractitionerModel,
 } from "@adameds/model-sdk/datamaster";
+
 
 const antrianAttributes = [
   "uuid",

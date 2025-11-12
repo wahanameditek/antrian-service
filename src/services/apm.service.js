@@ -232,7 +232,6 @@ export class APMService {
           .unix(),
         ...generatedCodes,
       };;
-      console.log("base payload from mobile", basePayload);
       let finalPayload;
       if (isPasienBaru) {
         // Untuk pasien baru

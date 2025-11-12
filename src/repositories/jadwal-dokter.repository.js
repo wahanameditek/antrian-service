@@ -1,5 +1,5 @@
 import { Op, Sequelize } from "sequelize";
-import "../models/associations.js";
+// import "../models/associations.js";
 import { JadwalDokterModel } from "@adameds/model-sdk/antrian";
 import {
   PractitionerModel,
@@ -288,8 +288,7 @@ export class JadwalDokterRepository {
       jadwal_dokter: row.jadwal_dokter_ids.map((uuid, index) => {
         const total_kuota = row.jadwal_dokter_kuotas[index];
         const jumlah_terdaftar = row.jadwal_dokter_terdaftar[index];
-        console.log("total_kuota", total_kuota);
-        console.log("jumlah_terdaftar", jumlah_terdaftar);
+        
 
         return {
           jadwal_dokter_uuid: uuid,

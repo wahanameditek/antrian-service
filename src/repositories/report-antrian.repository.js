@@ -1,11 +1,8 @@
+import { ReportAntrianModel } from "@adameds/model-sdk/antrian";
 import { Op } from "sequelize";
-import ReportAntrianModel from "../models/report-antrian.model.js";
-import { NotFoundException } from "../exceptions/not-found.exception.js";
 
 export class ReportAntrianRepository {
-  /**
-   * Mencari atau membuat laporan untuk jadwal dan tanggal tertentu.
-   */
+  
   static async findOrCreateReport({
     jadwalDokter,
     tanggalPelayanan,
