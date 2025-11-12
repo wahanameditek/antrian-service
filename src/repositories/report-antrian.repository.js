@@ -2,7 +2,6 @@ import { ReportAntrianModel } from "@adameds/model-sdk/antrian";
 import { Op } from "sequelize";
 
 export class ReportAntrianRepository {
-  
   static async findOrCreateReport({
     jadwalDokter,
     tanggalPelayanan,
@@ -21,7 +20,7 @@ export class ReportAntrianRepository {
         kuotaJkn: jadwalDokter.kuotaJkn,
         kuotaNonJkn: jadwalDokter.kuotaNonJkn,
         noAntrianTerakhir: 0,
-        jumlahJknAktif: 0, 
+        jumlahJknAktif: 0,
         jumlahNonJknAktif: 0,
       },
       transaction,
@@ -35,9 +34,10 @@ export class ReportAntrianRepository {
         jadwalDokterUuid: {
           [Op.in]: jadwalDokterUuids,
         },
-        jumlahAntrianAktif: {
-          [Op.gt]: 0,
-        },
+        [Op.or]: [
+          { jumlahJknAktif: { [Op.gt]: 0 } },
+          { jumlahNonJknAktif: { [Op.gt]: 0 } },
+        ],
         deletedAt: null,
       },
       transaction,

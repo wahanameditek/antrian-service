@@ -1,14 +1,19 @@
 import { ZodError } from "zod";
-import jwt from "jsonwebtoken"; // Correct import for CommonJS module
+import jwt from "jsonwebtoken";
 import { UnauthorizedException } from "../exceptions/unauthorized.exception.js";
 
 const { JsonWebTokenError, TokenExpiredError, NotBeforeError } = jwt;
 
-/**
- * Thrown Error will be caught here.
- * @Objective - Formats the error response.
- */
+
 export const errorHandler = (err, req, res, next) => {
+
+  console.error("\n--- [TERJADI ERROR] ---");
+  console.error(`Timestamp: ${new Date().toISOString()}`);
+  console.error(`Path: ${req.path}`); 
+  console.error("Error Name: ", err.name);
+  console.error("Error Message: ", err.message);
+  console.error("Stack Trace: ", err.stack); 
+  console.error("------------------------\n");
 
   if (err instanceof ZodError) {
     const status = 400;

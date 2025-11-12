@@ -262,7 +262,7 @@ export class DataAntrianService {
 
   // khusus untuk platform ADMISI
   static async processAdmisiRegistration({ faskesUuid, requestData, token }) {
-    const { jadwal_dokter_uuid } = requestData;
+    const { jadwal_dokter_uuid, paymenent_method } = requestData;
     if (!jadwal_dokter_uuid) {
       throw new NotFoundException("jadwal dokter tidak ditemukan.");
     }
@@ -282,18 +282,36 @@ export class DataAntrianService {
       tanggalPelayanan: tanggalPelayananEpoch,
     });
 
-    if (report.jumlahAntrianAktif >= report.kuota) {
-      throw new ConflictException(
-        "Kuota antrian untuk jadwal ini sudah penuh."
-      );
+    let tipePasien;
+    if (paymenent_method === "ASURANSI") {
+      tipePasien = "JKN";
+    } else {
+      tipePasien = "NON-JKN";
     }
 
     const noUrutPoli = report.noAntrianTerakhir + 1;
 
-    await report.update({
-      noAntrianTerakhir: noUrutPoli,
-      jumlahAntrianAktif: report.jumlahAntrianAktif + 1,
-    });
+    const updatePayload = {
+      noAntrianTerakhir: noUrutPoli, 
+    };
+
+    if (tipePasien === "JKN") {
+      if (report.jumlahJknAktif >= report.kuotaJkn) {
+        throw new ConflictException(
+          "Kuota antrian JKN untuk jadwal ini sudah penuh."
+        );
+      }
+      updatePayload.jumlahJknAktif = report.jumlahJknAktif + 1;
+    } else {
+      if (report.jumlahNonJknAktif >= report.kuotaNonJkn) {
+        throw new ConflictException(
+          "Kuota antrian Non-JKN untuk jadwal ini sudah penuh."
+        );
+      }
+      updatePayload.jumlahNonJknAktif = report.jumlahNonJknAktif + 1;
+    }
+
+    await report.update(updatePayload);
 
     const noAntrianPoli = CodeGenerator.generateNoAntrianPoli(
       jadwalDokter.codeAntrianPoli,

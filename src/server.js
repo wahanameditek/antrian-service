@@ -71,9 +71,11 @@ app.use((req, res, next) => {
   }
 });
 
+console.error();
 
 app.use(BASE_URL, router);
 app.use(errorHandler);
+
 
 // try {
 //   for (const model of MODELMERGE) {
@@ -83,6 +85,7 @@ app.use(errorHandler);
 // } catch (error) {
 //   console.error("Failed to synchronize the database:", error);
 // }
+
 
 app.listen(APPLICATION_PORT, APPLICATION_HOST, async () => {
   console.log(
