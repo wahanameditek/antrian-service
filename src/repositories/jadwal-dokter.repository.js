@@ -14,10 +14,11 @@ export class JadwalDokterRepository {
   static _buildCommonQueryOptions(filters = {}) {
     let tanggalFilterSql;
     if (filters.tanggal) {
-      const tanggalEpoch = BigInt(filters.tanggal);
+      const tanggalEpoch = parseInt(filters.tanggal, 10);
       tanggalFilterSql = `${tanggalEpoch}`;
     } else {
-      tanggalFilterSql = "EXTRACT(EPOCH FROM date_trunc('day', NOW()))::bigint";
+      tanggalFilterSql =
+        "EXTRACT(EPOCH FROM date_trunc('day', NOW(), 'Asia/Jakarta'))::bigint";
     }
     return {
       attributes: [
@@ -104,7 +105,7 @@ export class JadwalDokterRepository {
         (SELECT "jumlah_jkn_aktif"
          FROM "report_antrian"
          WHERE "report_antrian"."jadwal_dokter_uuid" = "jadwal_dokter"."uuid"
-         AND "report_antrian"."tanggal_pelayanan" = EXTRACT(EPOCH FROM date_trunc('day', NOW(), 'Asia/Jakarta'))::bigint),
+         AND "report_antrian"."tanggal_pelayanan" = ${tanggalFilterSql}),
         0
       )
     )`
@@ -118,7 +119,7 @@ export class JadwalDokterRepository {
         (SELECT "jumlah_non_jkn_aktif"
          FROM "report_antrian"
          WHERE "report_antrian"."jadwal_dokter_uuid" = "jadwal_dokter"."uuid"
-         AND "report_antrian"."tanggal_pelayanan" = EXTRACT(EPOCH FROM date_trunc('day', NOW(), 'Asia/Jakarta'))::bigint),
+         AND "report_antrian"."tanggal_pelayanan" = ${tanggalFilterSql}),
         0
       )
     )`
