@@ -18,13 +18,12 @@ export class DataAntrianService {
     isPasienBaru,
     platform,
     token,
-    tanggalPelayanan: tanggalDariService,
     transaction,
   }) {
  
-    let finalTanggalPelayanan;
+    let finalTanggalPelayananString;
     if (platform === "APM") {
-      finalTanggalPelayanan = moment().format("YYYY-MM-DD");
+      finalTanggalPelayananString = moment().format("YYYY-MM-DD");
     } else {
       const tanggalDariRequest =
         requestData.jadwal_periksa ||
@@ -35,14 +34,24 @@ export class DataAntrianService {
           "Format tanggal_pelayanan tidak valid. Gunakan format YYYY-MM-DD."
         );
       }
-      finalTanggalPelayanan = tanggalDariRequest;
+      finalTanggalPelayananString = tanggalDariRequest;
     }
 
+    const finalTanggalPelayananEpoch = moment(
+      finalTanggalPelayananString,
+      "YYYY-MM-DD"
+    )
+      .startOf("day")
+      .unix();
     let totalRegistrasiHariIni = 0;
     if (isPasienBaru) {
       if (platform === "MOBILE") {
         totalRegistrasiHariIni =
-          await AdmisiClient.getTodayRegistrationCountMobile(faskesUuid, token);
+          await AdmisiClient.getTodayRegistrationCountMobile(
+            faskesUuid,
+            finalTanggalPelayananEpoch,
+            token
+          );
       } else {
         totalRegistrasiHariIni = await AdmisiClient.getTodayRegistrationCount(
           token
@@ -59,14 +68,13 @@ export class DataAntrianService {
         requestData.jadwal_dokter_uuid,
         { transaction }
       );
-console.log("jadwal hari ini",jadwalHariIni);
       if (!jadwalHariIni) {
         throw new NotFoundException(
           "Tidak ada jadwal aktif untuk dokter ini hari ini."
         );
       }
 
-      const namaHariPilihan = getDay(finalTanggalPelayanan);
+      const namaHariPilihan = getDay(finalTanggalPelayananString);
       const namaHariJadwal = jadwalHariIni.day;
 
       if (namaHariPilihan !== namaHariJadwal) {
@@ -78,28 +86,44 @@ console.log("jadwal hari ini",jadwalHariIni);
       const report = await ReportAntrianRepository.findOrCreateReport(
         {
           jadwalDokter: jadwalHariIni,
-          tanggalPelayanan: finalTanggalPelayanan,
+          tanggalPelayanan: finalTanggalPelayananEpoch,
         },
         { transaction }
       );
 
-      if (report.jumlahAntrianAktif >= report.kuota) {
-        throw new ConflictException(
-          "Kuota antrian untuk jadwal ini sudah penuh."
-        );
+
+      const paymentMethod = requestData.payment_method;
+      let tipePasien;
+
+      if (paymentMethod === "ASURANSI") {
+        tipePasien = "JKN";
+      } else {
+        tipePasien = "NON-JKN";
       }
 
-      // 2. Nomor urut baru diambil dari nomor antrian terakhir
       const noUrutPoli = report.noAntrianTerakhir + 1;
+      const updatePayload = {
+        noAntrianTerakhir: noUrutPoli, 
+      };
 
-      // 3. Update report dengan kolom baru
-      await report.update(
-        {
-          noAntrianTerakhir: noUrutPoli,
-          jumlahAntrianAktif: report.jumlahAntrianAktif + 1,
-        },
-        { transaction }
-      );
+      if (tipePasien === "JKN") {
+        if (report.jumlahJknAktif >= report.kuotaJkn) {
+          throw new ConflictException(
+            "Kuota antrian JKN untuk jadwal ini sudah penuh."
+          );
+        }
+        updatePayload.jumlahJknAktif = report.jumlahJknAktif + 1;
+      } else {
+
+        if (report.jumlahNonJknAktif >= report.kuotaNonJkn) {
+          throw new ConflictException(
+            "Kuota antrian Non-JKN untuk jadwal ini sudah penuh."
+          );
+        }
+        updatePayload.jumlahNonJknAktif = report.jumlahNonJknAktif + 1;
+      }
+
+      await report.update(updatePayload, { transaction });
 
       noAntrianPoli = CodeGenerator.generateNoAntrianPoli(
         jadwalHariIni.codeAntrianPoli,
@@ -238,7 +262,7 @@ console.log("jadwal hari ini",jadwalHariIni);
 
   // khusus untuk platform ADMISI
   static async processAdmisiRegistration({ faskesUuid, requestData, token }) {
-    const { jadwal_dokter_uuid } = requestData;
+    const { jadwal_dokter_uuid, paymenent_method } = requestData;
     if (!jadwal_dokter_uuid) {
       throw new NotFoundException("jadwal dokter tidak ditemukan.");
     }
@@ -251,28 +275,43 @@ console.log("jadwal hari ini",jadwalHariIni);
       throw new NotFoundException("Jadwal dokter terkait tidak ditemukan.");
     }
 
-    const tanggalPelayanan = moment().format("YYYY-MM-DD");
+   const tanggalPelayananEpoch = moment().startOf("day").unix();
 
     const report = await ReportAntrianRepository.findOrCreateReport({
       jadwalDokter: jadwalDokter,
-      tanggalPelayanan,
+      tanggalPelayanan: tanggalPelayananEpoch,
     });
 
-    // 1. Validasi kuota berdasarkan jumlah antrian aktif
-    if (report.jumlahAntrianAktif >= report.kuota) {
-      throw new ConflictException(
-        "Kuota antrian untuk jadwal ini sudah penuh."
-      );
+    let tipePasien;
+    if (paymenent_method === "ASURANSI") {
+      tipePasien = "JKN";
+    } else {
+      tipePasien = "NON-JKN";
     }
 
-    // 2. Nomor urut baru diambil dari nomor antrian terakhir
     const noUrutPoli = report.noAntrianTerakhir + 1;
 
-    // 3. Update report dengan kolom baru
-    await report.update({
-      noAntrianTerakhir: noUrutPoli,
-      jumlahAntrianAktif: report.jumlahAntrianAktif + 1,
-    });
+    const updatePayload = {
+      noAntrianTerakhir: noUrutPoli, 
+    };
+
+    if (tipePasien === "JKN") {
+      if (report.jumlahJknAktif >= report.kuotaJkn) {
+        throw new ConflictException(
+          "Kuota antrian JKN untuk jadwal ini sudah penuh."
+        );
+      }
+      updatePayload.jumlahJknAktif = report.jumlahJknAktif + 1;
+    } else {
+      if (report.jumlahNonJknAktif >= report.kuotaNonJkn) {
+        throw new ConflictException(
+          "Kuota antrian Non-JKN untuk jadwal ini sudah penuh."
+        );
+      }
+      updatePayload.jumlahNonJknAktif = report.jumlahNonJknAktif + 1;
+    }
+
+    await report.update(updatePayload);
 
     const noAntrianPoli = CodeGenerator.generateNoAntrianPoli(
       jadwalDokter.codeAntrianPoli,
@@ -284,7 +323,7 @@ console.log("jadwal hari ini",jadwalHariIni);
     return {
       no_antrian_poli: noAntrianPoli,
       kode_booking: kodeBooking,
-      tanggal_pelayanan: tanggalPelayanan,
+      tanggal_pelayanan: tanggalPelayananEpoch,
     };
   }
 }

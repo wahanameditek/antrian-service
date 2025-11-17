@@ -1,8 +1,7 @@
-import LayarAntrianModel from "../models/layar-antrian.model.js";
-import LayarAntrianPoliModel from "../models/layar-antrian-poli.model.js";
 import { LokasiModel } from "@adameds/model-sdk/datamaster";
 import { Op, Sequelize } from "sequelize";
 import moment from "moment";
+import { LayarAntrianModel, LayarAntrianPoliModel } from "@adameds/model-sdk/antrian";
 
 export class LayarAntrianRepository {
   static async findAll({

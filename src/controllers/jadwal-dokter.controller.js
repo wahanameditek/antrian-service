@@ -64,7 +64,6 @@ export class JadwalDokterController {
   static async create(req, res, next) {
     try {
       const { faskesUuid } = req.author;
-      console.log("faskesUuid", faskesUuid);
       const data = await JadwalDokterService.create({
         faskesUuid,
         jadwalDokter: req.body,

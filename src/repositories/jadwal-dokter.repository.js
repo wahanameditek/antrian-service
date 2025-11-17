@@ -1,5 +1,5 @@
 import { Op, Sequelize } from "sequelize";
-import "../models/associations.js";
+// import "../models/associations.js";
 import { JadwalDokterModel } from "@adameds/model-sdk/antrian";
 import {
   PractitionerModel,
@@ -11,7 +11,15 @@ import { FormatterService } from "../services/formatter.service.js";
 import { ToIndoDay } from "../helpers/to-indo-day.js";
 
 export class JadwalDokterRepository {
-  static _buildCommonQueryOptions() {
+  static _buildCommonQueryOptions(filters = {}) {
+    let tanggalFilterSql;
+    if (filters.tanggal) {
+      const tanggalEpoch = parseInt(filters.tanggal, 10);
+      tanggalFilterSql = `${tanggalEpoch}`;
+    } else {
+      tanggalFilterSql =
+        "EXTRACT(EPOCH FROM date_trunc('day', NOW(), 'Asia/Jakarta'))::bigint";
+    }
     return {
       attributes: [
         // Get the uuid - group by this
@@ -29,19 +37,15 @@ export class JadwalDokterRepository {
           "code_antrian_poli",
         ],
 
-        // Get the location name - dont group by this
         [
           Sequelize.fn("MAX", Sequelize.col("jadwal_dokter.lokasi.name")),
           "lokasi_name",
         ],
 
-        // Get the location uuid - group by this
         [Sequelize.col("jadwal_dokter.lokasi.uuid"), "lokasi_uuid"],
 
-        // Get the name - dont group by this
         [Sequelize.fn("MAX", Sequelize.col("pegawai.name")), "pegawai_name"],
 
-        // Get the location name - dont group by this
         [
           Sequelize.fn("BOOL_OR", Sequelize.col("jadwal_dokter.status")),
           "status",
@@ -98,15 +102,29 @@ export class JadwalDokterRepository {
           Sequelize.literal(
             `array_agg(
       COALESCE(
-        (SELECT "jumlah_antrian_aktif"
+        (SELECT "jumlah_jkn_aktif"
          FROM "report_antrian"
          WHERE "report_antrian"."jadwal_dokter_uuid" = "jadwal_dokter"."uuid"
-         AND "report_antrian"."tanggal_pelayanan" = CURRENT_DATE),
+         AND "report_antrian"."tanggal_pelayanan" = ${tanggalFilterSql}),
         0
       )
     )`
           ),
-          "jadwal_dokter_terdaftar",
+          "jadwal_dokter_jkn_terdaftar",
+        ],
+        [
+          Sequelize.literal(
+            `array_agg(
+      COALESCE(
+        (SELECT "jumlah_non_jkn_aktif"
+         FROM "report_antrian"
+         WHERE "report_antrian"."jadwal_dokter_uuid" = "jadwal_dokter"."uuid"
+         AND "report_antrian"."tanggal_pelayanan" = ${tanggalFilterSql}),
+        0
+      )
+    )`
+          ),
+          "jadwal_dokter_non_jkn_terdaftar",
         ],
       ],
       include: [
@@ -171,7 +189,7 @@ export class JadwalDokterRepository {
       whereClause["$jadwal_dokter.status$"] = filters.aktif;
     }
 
-    const commonOptions = this._buildCommonQueryOptions();
+    const commonOptions = this._buildCommonQueryOptions(filters);
 
     const { count, rows: result } = await PractitionerModel.findAndCountAll({
       ...commonOptions,
@@ -193,25 +211,43 @@ export class JadwalDokterRepository {
         name: row.pegawai_name,
         uuid: row.uuid,
       },
-
       poli: {
         kode_antrian: row.code_antrian_poli,
         name: row.lokasi_name,
         uuid: row.lokasi_uuid,
       },
       jadwal_dokter: row.jadwal_dokter_ids.map((uuid, index) => {
-        const total_kuota = row.jadwal_dokter_kuotas[index];
-        const jumlah_terdaftar = row.jadwal_dokter_terdaftar[index];
+        // DATA JKN
+        const kuota_jkn = row.jadwal_dokter_kuotajkns[index];
+        const terdaftar_jkn = row.jadwal_dokter_jkn_terdaftar[index];
+        const sisa_jkn = kuota_jkn - terdaftar_jkn;
+
+        // DATA NON JKN
+        const kuota_non_jkn = row.jadwal_dokter_kuotanonjkns[index];
+        const terdaftar_non_jkn = row.jadwal_dokter_non_jkn_terdaftar[index];
+        const sisa_non_jkn = kuota_non_jkn - terdaftar_non_jkn;
 
         return {
           jadwal_dokter_uuid: uuid,
           day: row.jadwal_dokter_days[index],
           start_time: row.jadwal_dokter_start_times[index],
           end_time: row.jadwal_dokter_end_times[index],
-          kuota_jkn: row.jadwal_dokter_kuotajkns[index],
-          kuota_non_jkn: row.jadwal_dokter_kuotanonjkns[index],
-          total_kuota: total_kuota,
-          sisa_kuota: total_kuota - jumlah_terdaftar,
+
+          //TOTAL KUOTA GABUNGAN
+          kuota_total: kuota_jkn + kuota_non_jkn,
+          kuota_terisi: terdaftar_jkn + terdaftar_non_jkn,
+          sisa_kuota: sisa_jkn + sisa_non_jkn,
+
+          //KUOTA JKN
+          kuota_jkn: kuota_jkn,
+          kuota_terisi_jkn: terdaftar_jkn,
+          sisa_kuota_jkn: sisa_jkn,
+
+          //KUOTA NON JKN
+          kuota_non_jkn: kuota_non_jkn,
+          kuota_terisi_non_jkn: terdaftar_non_jkn,
+          sisa_kuota_non_jkn: sisa_non_jkn,
+
           durasi_pelayanan: row.jadwal_dokter_durasi_pelayanans[index],
           status: row.jadwal_dokter_statuses[index] ? "aktif" : "non aktif",
         };
@@ -253,7 +289,7 @@ export class JadwalDokterRepository {
       whereClause["$jadwal_dokter.status$"] = filters.aktif;
     }
 
-    const commonOptions = this._buildCommonQueryOptions();
+    const commonOptions = this._buildCommonQueryOptions(filters);
 
     const queryOptions = {
       ...commonOptions,
@@ -283,19 +319,37 @@ export class JadwalDokterRepository {
         uuid: row.lokasi_uuid,
       },
       jadwal_dokter: row.jadwal_dokter_ids.map((uuid, index) => {
-        const total_kuota = row.jadwal_dokter_kuotas[index];
-        const jumlah_terdaftar = row.jadwal_dokter_terdaftar[index];
+        // DATA JKN
+        const kuota_jkn = row.jadwal_dokter_kuotajkns[index];
+        const terdaftar_jkn = row.jadwal_dokter_jkn_terdaftar[index];
+        const sisa_jkn = kuota_jkn - terdaftar_jkn;
+
+        // DATA NON JKN
+        const kuota_non_jkn = row.jadwal_dokter_kuotanonjkns[index];
+        const terdaftar_non_jkn = row.jadwal_dokter_non_jkn_terdaftar[index];
+        const sisa_non_jkn = kuota_non_jkn - terdaftar_non_jkn;
 
         return {
           jadwal_dokter_uuid: uuid,
           day: row.jadwal_dokter_days[index],
           start_time: row.jadwal_dokter_start_times[index],
           end_time: row.jadwal_dokter_end_times[index],
-          kuota: total_kuota,
-          kuota_terisi: jumlah_terdaftar,
-          sisa_kuota: total_kuota - jumlah_terdaftar,
-          kuota_jkn: row.jadwal_dokter_kuotajkns[index],
-          kuota_non_jkn: row.jadwal_dokter_kuotanonjkns[index],
+
+          //TOTAL KUOTA GABUNGAN
+          kuota_total: kuota_jkn + kuota_non_jkn,
+          kuota_terisi: terdaftar_jkn + terdaftar_non_jkn,
+          sisa_kuota: sisa_jkn + sisa_non_jkn,
+
+          //KUOTA JKN
+          kuota_jkn: kuota_jkn,
+          kuota_terisi_jkn: terdaftar_jkn,
+          sisa_kuota_jkn: sisa_jkn,
+
+          //KUOTA NON JKN
+          kuota_non_jkn: kuota_non_jkn,
+          kuota_terisi_non_jkn: terdaftar_non_jkn,
+          sisa_kuota_non_jkn: sisa_non_jkn,
+
           durasi_pelayanan: row.jadwal_dokter_durasi_pelayanans[index],
           status: row.jadwal_dokter_statuses[index] ? "aktif" : "non aktif",
         };
@@ -312,46 +366,90 @@ export class JadwalDokterRepository {
     transaction,
   }) {
     const commonOptions = this._buildCommonQueryOptions();
-    const row = await PractitionerModel.findOne({
+
+    const whereClause = {
+      faskes_uuid: faskesUuid,
+      is_doctor: true,
+      uuid: dokterUuid,
+      "$jadwal_dokter.lokasi.uuid$": poliUuid,
+      deletedAt: null,
+    };
+
+    const queryOptions = {
       ...commonOptions,
-      where: {
-        faskes_uuid: faskesUuid,
-        is_doctor: true,
-        uuid: dokterUuid,
-        "$jadwal_dokter.lokasi.uuid$": poliUuid,
-        deletedAt: null,
-      },
+      where: whereClause,
       group: ["PractitionerModel.uuid", "jadwal_dokter.lokasi.uuid"],
+      order: [
+        [Sequelize.fn("MIN", Sequelize.col("jadwal_dokter.created_at")), "ASC"],
+      ],
       raw: true,
       nest: true,
-      transaction,
+      subQuery: false,
+    };
+
+    const row = await PractitionerModel.findOne(queryOptions);
+    console.log("data jadwal dokter repository:", row);
+
+    if (!row) {
+      return null;
+    }
+
+    const formattedJadwal = row.jadwal_dokter_ids.map((uuid, index) => {
+      // DATA JKN
+      const kuota_jkn = row.jadwal_dokter_kuotajkns[index];
+      const terdaftar_jkn = row.jadwal_dokter_jkn_terdaftar[index];
+      const sisa_jkn = kuota_jkn - terdaftar_jkn;
+      console.log("kuota jkn:", kuota_jkn);
+      console.log("terdaftar jkn:", terdaftar_jkn);
+      console.log("sisa jkn:", sisa_jkn);
+
+      // DATA NON JKN
+      const kuota_non_jkn = row.jadwal_dokter_kuotanonjkns[index];
+      const terdaftar_non_jkn = row.jadwal_dokter_non_jkn_terdaftar[index];
+      const sisa_non_jkn = kuota_non_jkn - terdaftar_non_jkn;
+      console.log("kuota non jkn:", kuota_non_jkn);
+      console.log("terdaftar non jkn:", terdaftar_non_jkn);
+      console.log("sisa non jkn:", sisa_non_jkn);
+
+      return {
+        jadwal_dokter_uuid: uuid,
+        day: row.jadwal_dokter_days[index],
+        start_time: row.jadwal_dokter_start_times[index],
+        end_time: row.jadwal_dokter_end_times[index],
+
+        //TOTAL KUOTA GABUNGAN
+        kuota_total: kuota_jkn + kuota_non_jkn,
+        kuota_terisi: terdaftar_jkn + terdaftar_non_jkn,
+        sisa_kuota: sisa_jkn + sisa_non_jkn,
+
+        //KUOTA JKN
+        kuota_jkn: kuota_jkn,
+        kuota_terisi_jkn: terdaftar_jkn,
+        sisa_kuota_jkn: sisa_jkn,
+
+        //KUOTA NON JKN
+        kuota_non_jkn: kuota_non_jkn,
+        kuota_terisi_non_jkn: terdaftar_non_jkn,
+        sisa_kuota_non_jkn: sisa_non_jkn,
+
+        durasi_pelayanan: row.jadwal_dokter_durasi_pelayanans[index],
+        status: row.jadwal_dokter_statuses[index] ? "aktif" : "non aktif",
+      };
     });
 
-    return (
-      row && {
-        doctor: {
-          uuid: row.uuid,
-          name: row.pegawai_name,
-          code_antrian_dokter: row.code_antrian_dokter,
-        },
-        poli: {
-          uuid: row.lokasi_uuid,
-          name: row.lokasi_name,
-          code_antrian_poli: row.code_antrian_poli,
-        },
-        jadwal_dokter: row.jadwal_dokter_ids.map((uuid, index) => ({
-          jadwal_dokter_uuid: uuid,
-          day: row.jadwal_dokter_days[index],
-          start_time: row.jadwal_dokter_start_times[index],
-          end_time: row.jadwal_dokter_end_times[index],
-          kuota: row.jadwal_dokter_kuotas[index],
-          kuota_jkn: row.jadwal_dokter_kuotajkns[index],
-          kuota_non_jkn: row.jadwal_dokter_kuotanonjkns[index],
-          durasi_pelayanan: row.jadwal_dokter_durasi_pelayanans[index],
-          status: row.jadwal_dokter_statuses[index] ? "aktif" : "non aktif",
-        })),
-      }
-    );
+    return {
+      doctor: {
+        kode_antrian: row.code_antrian_dokter,
+        name: row.pegawai_name,
+        uuid: row.uuid,
+      },
+      poli: {
+        kode_antrian: row.code_antrian_poli,
+        name: row.lokasi_name,
+        uuid: row.lokasi_uuid,
+      },
+      jadwal_dokter: formattedJadwal,
+    };
   }
 
   static async findScheduleByUuid(uuid) {

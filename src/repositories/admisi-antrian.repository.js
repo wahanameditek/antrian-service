@@ -1,16 +1,14 @@
 import { RawatJalanModel } from "@adameds/model-sdk/pelayanan";
-import AntrianModel from "../models/antrian.model.js";
 import { FormatterService } from "../services/formatter.service.js";
 import { PatientModel } from "@adameds/model-sdk/admisi";
-import { JadwalDokterModel } from "@adameds/model-sdk/antrian";
+import { AntrianModel, JadwalDokterModel } from "@adameds/model-sdk/antrian";
 import { Op } from "sequelize";
-import { includes } from "zod/v4";
 import {
   LokasiModel,
   PegawaiModel,
   PractitionerModel,
 } from "@adameds/model-sdk/datamaster";
-import moment from "moment";
+
 
 const antrianAttributes = [
   "uuid",
@@ -107,32 +105,12 @@ export default class AdmisiAntrianRepository {
     const patientWhere = {};
 
     if (filters.start_date && filters.end_date) {
-      const startOfDay = moment
-        .unix(parseInt(filters.start_date))
-        .startOf("day")
-        .unix();
-
-      const endOfDay = moment
-        .unix(parseInt(filters.end_date))
-        .endOf("day")
-        .unix();
-
-      patientWhere.tanggal_daftar = {
-        [Op.between]: [startOfDay, endOfDay],
+      patientWhere.jadwal_periksa = {
+        [Op.gte]: filters.start_date,
+        [Op.lte]: filters.end_date,
       };
-    } else if (filters.start_date) {
-      const startOfDay = moment
-        .unix(parseInt(filters.start_date))
-        .startOf("day")
-        .unix();
-      patientWhere.tanggal_daftar = { [Op.gte]: startOfDay };
-    } else if (filters.end_date) {
-      const endOfDay = moment
-        .unix(parseInt(filters.end_date))
-        .endOf("day")
-        .unix();
-      patientWhere.tanggal_daftar = { [Op.lte]: endOfDay };
     }
+
 
     if (filters.name) {
       patientWhere.name = { [Op.iLike]: `%${filters.name}%` };
@@ -166,7 +144,7 @@ export default class AdmisiAntrianRepository {
             "payment_method",
             "tanggal_daftar",
             "tanggal_checkin",
-            "jadwal_periksa"
+            "jadwal_periksa",
           ],
           include: [
             {
