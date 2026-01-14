@@ -62,6 +62,7 @@ export class APMService {
       const basePayload = {
         platform: platform,
         jadwal_dokter_uuid: body.jadwal_dokter_uuid,
+        payment_method: body.payment_method,
         jadwal_periksa: tanggalKunjugan,
         ...generatedCodes,
       };
@@ -172,7 +173,7 @@ export class APMService {
 
   // FOR MOBILE
 
-  static async registerPatientMobile({ faskesUuid, body, platform }) {
+  static async registerPatientMobile({ faskesUuid, body, params, platform }) {
     const admisiApiKey = process.env.ADMISI_SECRET_KEY;
     if (!admisiApiKey) {
       throw new Error("API Key untuk layanan Admisi tidak ditemukan.");
@@ -217,6 +218,7 @@ export class APMService {
         requestData: body,
         isPasienBaru,
         platform,
+        params,
         token: admisiApiKey,
         tanggalPelayanan: tanggalPelayananString,
         transaction: transaction,
@@ -230,7 +232,6 @@ export class APMService {
           .unix(),
         ...generatedCodes,
       };;
-      console.log("base payload from mobile", basePayload);
       let finalPayload;
       if (isPasienBaru) {
         // Untuk pasien baru
@@ -238,7 +239,6 @@ export class APMService {
           ...basePayload,
           patient_data: body.patient_data,
         };
-        console.log("final payload pasien baru", finalPayload);
       } else {
         // Pasien lama
         finalPayload = {
@@ -248,7 +248,6 @@ export class APMService {
             patient_uuid: checkResult.uuid,
           },
         };
-        console.log("final payload pasien lama", finalPayload);
       }
 
       const pendaftaran = await AdmisiClient.createRawatJalanMobile(
@@ -302,7 +301,6 @@ export class APMService {
           .startOf("day")
           .unix(),
       };
-      console.log("final payload update mobile", finalPayload);
 
       const pendaftaranTerupdate = await AdmisiClient.updateRawatJalanMobile(
         appointmentUuid,
@@ -310,7 +308,6 @@ export class APMService {
         faskesUuid,
         admisiApiKey
       );
-      console.log("pendaftaran terupdate", pendaftaranTerupdate);
 
       return pendaftaranTerupdate;
     });

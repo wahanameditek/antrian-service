@@ -1,16 +1,14 @@
 import { RawatJalanModel } from "@adameds/model-sdk/pelayanan";
-import AntrianModel from "../models/antrian.model.js";
 import { FormatterService } from "../services/formatter.service.js";
 import { PatientModel } from "@adameds/model-sdk/admisi";
-import { JadwalDokterModel } from "@adameds/model-sdk/antrian";
+import { AntrianModel, JadwalDokterModel } from "@adameds/model-sdk/antrian";
 import { Op } from "sequelize";
-import { includes } from "zod/v4";
 import {
   LokasiModel,
   PegawaiModel,
   PractitionerModel,
 } from "@adameds/model-sdk/datamaster";
-import moment from "moment";
+import { AddressModel } from "@adameds/model-sdk/setting";
 
 const antrianAttributes = [
   "uuid",
@@ -29,7 +27,6 @@ export default class AdmisiAntrianRepository {
 
     if (snakeCase.patient_data) {
       const patientData = snakeCase.patient_data;
-      console.log("patientData:", patientData);
 
       if (patientData.jadwal_dokter) {
         if (
@@ -53,6 +50,9 @@ export default class AdmisiAntrianRepository {
       if (patientData.patient) {
         patientData.identity = patientData.patient.identity;
         patientData.no_identity = patientData.patient.no_identity;
+        patientData.phone = patientData.patient.phone;
+        patientData.gender = patientData.patient.gender;
+        patientData.address = patientData.patient.address;
         delete patientData.patient;
       }
 
@@ -112,7 +112,6 @@ export default class AdmisiAntrianRepository {
         [Op.lte]: filters.end_date,
       };
     }
-
 
     if (filters.name) {
       patientWhere.name = { [Op.iLike]: `%${filters.name}%` };
@@ -187,7 +186,23 @@ export default class AdmisiAntrianRepository {
               model: PatientModel,
               as: "patient",
               required: false,
-              attributes: ["identity", "no_identity"],
+              attributes: ["identity", "no_identity", "phone", "gender"],
+              include: [
+                {
+                  model: AddressModel,
+                  as: "address",
+                  required: false,
+                  attributes: {
+                    exclude: [
+                      "id",
+                      "faskes_uuid",
+                      "createdAt",
+                      "updatedAt",
+                      "deletedAt",
+                    ],
+                  },
+                },
+              ],
             },
           ],
         },
@@ -279,7 +294,14 @@ export default class AdmisiAntrianRepository {
               model: PatientModel,
               as: "patient",
               required: false,
-              attributes: ["identity", "no_identity"],
+              attributes: ["identity", "no_identity", "phone", "gender"],
+              include: [
+                {
+                  model: AddressModel,
+                  as: "address",
+                  required: false,
+                },
+              ],
             },
           ],
         },

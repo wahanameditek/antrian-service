@@ -1,6 +1,5 @@
 import { BadRequestException } from "../exceptions/bad-request.exception.js";
 import { APMService } from "../services/apm.service.js";
-import { FormatterService } from "../services/formatter.service.js";
 
 export class APMController {
   static async registerPatient(req, res, next) {

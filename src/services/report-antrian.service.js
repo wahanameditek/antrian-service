@@ -6,7 +6,6 @@ import { AdmisiClient } from "../clients/admisi.client.js";
 import moment from "moment/moment.js";
 
 export class ReportAntrianService {
-
   static async cancelBookingFromMobile(requestBody) {
     const camelCaseBody = FormatterService.toCamelCase(requestBody);
     const { jadwalDokterUuid, jadwalPeriksa, kodeBooking, faskesUuid } =
@@ -27,19 +26,18 @@ export class ReportAntrianService {
       jadwalDokterUuid,
       tanggalPelayananEpoch
     );
-
-    if (!report || report.jumlahAntrianAktif <= 0) {
+    if (!report || report.jumlahNonJknAktif <= 0) {
       await AdmisiClient.cancelBookingMobile(
         { kodeBooking, faskesUuid },
         admisiApiKey
       );
       return {
         message:
-          "Booking di Admisi dibatalkan (tidak ada kuota aktif di Antrian).",
+          "Booking di Admisi dibatalkan (tidak ada kuota Non-JKN aktif di Antrian).",
       };
     }
 
-    report.jumlahAntrianAktif -= 1;
+    report.jumlahNonJknAktif -= 1;
     await report.save();
 
     try {
@@ -50,10 +48,7 @@ export class ReportAntrianService {
 
       return report;
     } catch (error) {
-      console.error(
-        "Gagal membatalkan di Admisi, mengembalikan kuota antrian..."
-      );
-      report.jumlahAntrianAktif += 1;
+      report.jumlahNonJknAktif += 1;
       await report.save();
       throw error;
     }
